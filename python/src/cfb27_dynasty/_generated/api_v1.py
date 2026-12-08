@@ -7,7 +7,7 @@ from datetime import datetime  # noqa: F401
 from typing import TYPE_CHECKING, Any
 
 from .._transport import _seg
-from .models_v1 import AllAmericansResponse, AwardWatchesResponse, AwardsResponse, CareersResponse, GameResponse, HeismanWatchResponse, LeagueHistoryResponse, LeagueResponse, MembersResponse, PeriodsResponse, PlayerStatsResponse, PlayingStyleGradesResponse, ProPotentialGradesResponse, RecruitCommitsResponse, RecruitingClassesResponse, RecruitsResponse, RosterSkillsResponse, RostersResponse, ScheduleResponse, SchoolGradesResponse, SeasonsResponse, StandingsResponse, SyncRunsResponse, TeamScheduleResponse, TeamStatsResponse
+from .models_v1 import AllAmericansResponse, AwardWatchesResponse, AwardsResponse, CareersResponse, DraftResultsResponse, GameResponse, HeismanWatchResponse, LeagueHistoryResponse, LeagueResponse, MembersResponse, PeriodsResponse, PlayerStatsResponse, PlayingStyleGradesResponse, ProPotentialGradesResponse, RecruitCommitsResponse, RecruitingClassesResponse, RecruitsResponse, RosterSkillsResponse, RostersResponse, ScheduleResponse, SchoolGradesResponse, SeasonsResponse, StandingsResponse, SyncRunsResponse, TeamScheduleResponse, TeamStatsResponse
 from .models_v1 import ListCareersScope, ListLeagueHistoryKind, ListRecruitCommitsKind, ListRecruitCommitsType, ListRecruitingClassesType, ListRecruitsType, ListRostersScope
 
 if TYPE_CHECKING:
@@ -246,6 +246,21 @@ class DynastyAPI:
         ``GET /v1/careers``
         """
         return self._request("GET", "/careers", query={"year": year, "team": team, "player": player, "position": position, "scope": scope}, response=CareersResponse, timeout=timeout)
+
+    def list_draft_results(
+        self,
+        *,
+        season: int | None = None,
+        team: int | None = None,
+        round: int | None = None,
+        position: str | None = None,
+        timeout: float | None = None,
+    ) -> DraftResultsResponse:
+        """NFL draft results: every player each school lost to the draft, by round (best overall first within a round). The game has no pick-by-pick draft, so there is no NFL team or pick number; the round is the result. It shows them only in portal week 1 of the offseason (`OFF Stg 3`), when they are read.
+
+        ``GET /v1/draft-results``
+        """
+        return self._request("GET", "/draft-results", query={"season": season, "team": team, "round": round, "position": position}, response=DraftResultsResponse, timeout=timeout)
 
     def list_sync_runs(
         self,
@@ -587,6 +602,21 @@ class AsyncDynastyAPI:
         ``GET /v1/careers``
         """
         return await self._request("GET", "/careers", query={"year": year, "team": team, "player": player, "position": position, "scope": scope}, response=CareersResponse, timeout=timeout)
+
+    async def list_draft_results(
+        self,
+        *,
+        season: int | None = None,
+        team: int | None = None,
+        round: int | None = None,
+        position: str | None = None,
+        timeout: float | None = None,
+    ) -> DraftResultsResponse:
+        """NFL draft results: every player each school lost to the draft, by round (best overall first within a round). The game has no pick-by-pick draft, so there is no NFL team or pick number; the round is the result. It shows them only in portal week 1 of the offseason (`OFF Stg 3`), when they are read.
+
+        ``GET /v1/draft-results``
+        """
+        return await self._request("GET", "/draft-results", query={"season": season, "team": team, "round": round, "position": position}, response=DraftResultsResponse, timeout=timeout)
 
     async def list_sync_runs(
         self,

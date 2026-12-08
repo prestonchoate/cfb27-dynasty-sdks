@@ -68,6 +68,8 @@ export interface Billing {
    * RFC 3339 timestamp.
    */
   grace_until?: string;
+  /** Started in your pilot: free until paid_until (the pilot's end) */
+  pilot?: boolean;
 }
 
 export interface ClaimLink {
@@ -116,7 +118,10 @@ export interface Dynasty {
 export interface DynastyAccount {
   account: string;
   status: DynastyAccountStatus;
-  /** RFC 3339 timestamp. */
+  /**
+   * When this account's list was fetched from EA; older than 15 minutes while the account is syncing
+   * RFC 3339 timestamp.
+   */
   fetched_at?: string;
   error?: string;
   dynasties: Dynasty[];
@@ -163,7 +168,10 @@ export interface Invite {
 export interface InviteAccount {
   account: string;
   status: InviteAccountStatus;
-  /** RFC 3339 timestamp. */
+  /**
+   * When this account's list was fetched from EA; older than 15 minutes while the account is syncing
+   * RFC 3339 timestamp.
+   */
   fetched_at?: string;
   error?: string;
   invites: Invite[];
@@ -208,6 +216,9 @@ export interface Me {
   billed: boolean;
   /** Your price per dynasty per month, prorated by day (billed partners) */
   price_cents: number;
+  /** Payments are set up (your Stripe Connect account), so you can report them. A pilot can run before this */
+  payments: boolean;
+  pilot?: Pilot;
 }
 
 export interface Payment {
@@ -219,6 +230,28 @@ export interface Payment {
   period_end: string;
   amount_cents: number;
   billing: Billing;
+}
+
+/** Your pilot: up to cap dynasties sync free, without payments set up, until ends_at (days from your first piloted dynasty). After it, each dynasty's usual 7 days' grace follows, then syncing pauses unless a payment covers it. Left out when you have no pilot */
+export interface Pilot {
+  /** Dynasties you may pilot */
+  cap: number;
+  /** Dynasties piloted so far, stopped ones too */
+  used: number;
+  /** The window's length */
+  days: number;
+  /**
+   * Your first piloted start; left out before it
+   * RFC 3339 timestamp.
+   */
+  started_at?: string;
+  /**
+   * When the window ends; left out before it starts
+   * RFC 3339 timestamp.
+   */
+  ends_at?: string;
+  /** A new dynasty would be piloted now (window not over, cap not reached) */
+  open: boolean;
 }
 
 export interface ReportPaymentBody {
@@ -269,6 +302,8 @@ export interface UsageDynasty {
   billed_to: string;
   days: number;
   amount_cents: number;
+  /** These days were in your pilot window: free (amount_cents 0). A dynasty whose pilot ended this month has a pilot row and a billed row */
+  pilot?: boolean;
 }
 
 /** Query parameters for {@link PartnerAPI.listInvites}. */
@@ -304,7 +339,7 @@ export abstract class PartnerAPI extends Transport {
   /**
    * The dynasties each of your EA accounts is in
    *
-   * From lists at most 15 minutes old; an older list is fetched from EA, which ends any game session the account has open.
+   * From lists at most 15 minutes old; an older list is fetched from EA, which ends any game session the account has open. While an account is syncing a dynasty, its last list is returned at once instead (`fetched_at` says how old) and fetched again when the sync ends.
    *
    * `GET /partner/v1/dynasties`
    */
@@ -346,7 +381,7 @@ export abstract class PartnerAPI extends Transport {
   /**
    * Turn on syncing of a dynasty one of your accounts is in, billed to you
    *
-   * Billed partners only. Registers the dynasty with no owners and gives your key access to its data. A dynasty's first start syncs for 7 days before a payment; report one with POST /dynasties/{id}/payments. Restarting a dynasty you stopped needs a payment covering now. Sends sync.started (data.billed). Calling it for a dynasty already on returns 200.
+   * Billed partners only. Registers the dynasty with no owners and gives your key access to its data. A dynasty's first start syncs for 7 days before a payment, or, while your pilot is open (GET /me), free until the pilot ends (billing.pilot); report one with POST /dynasties/{id}/payments. Restarting a dynasty you stopped needs a payment covering now. Sends sync.started (data.billed; data.pilot and data.paid_until for a piloted start). Calling it for a dynasty already on returns 200.
    *
    * `POST /partner/v1/dynasties/{id}/sync`
    */
@@ -390,7 +425,7 @@ export abstract class PartnerAPI extends Transport {
   /**
    * Pending dynasty invites for each of your EA accounts
    *
-   * From lists at most 15 minutes old (fetched from EA when older, which ends any game session the account has open). Joining is: list invites, get an invite's choices, then join with a team_id.
+   * From lists at most 15 minutes old (fetched from EA when older, which ends any game session the account has open). While an account is syncing a dynasty, its last list is returned at once instead (`fetched_at` says how old) and fetched again when the sync ends. Joining is: list invites, get an invite's choices, then join with a team_id.
    *
    * `GET /partner/v1/invites`
    */
@@ -445,7 +480,7 @@ export abstract class PartnerAPI extends Transport {
   /**
    * Dynasties billed to you in a month, for matching your transfers
    *
-   * Each dynasty billed to you at any time in the UTC month, with its billed days in the month (a started day counting whole) and their share of your monthly price (a whole month is the price).
+   * Each dynasty billed to you at any time in the UTC month, with its billed days in the month (a started day counting whole) and their share of your monthly price (a whole month is the price). Only time the dynasty was covered counts: its first start's grace, a paid period plus its grace (from when you reported the payment), or pilot or prepaid time; days it was paused for a payment (payment_required) aren't billed.
    *
    * `GET /partner/v1/usage`
    */

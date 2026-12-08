@@ -1284,6 +1284,88 @@
     }
    }
   },
+  "/draft-results": {
+   "get": {
+    "operationId": "listDraftResults",
+    "tags": [
+     "Players"
+    ],
+    "summary": "NFL draft results: every player each school lost to the draft, by round (best overall first within a round). The game has no pick-by-pick draft, so there is no NFL team or pick number; the round is the result. It shows them only in portal week 1 of the offseason (`OFF Stg 3`), when they are read.",
+    "parameters": [
+     {
+      "name": "season",
+      "in": "query",
+      "required": false,
+      "description": "Season the draft follows. Default: newest with draft results",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "team",
+      "in": "query",
+      "required": false,
+      "description": "School's team key",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "round",
+      "in": "query",
+      "required": false,
+      "description": "Round",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 7
+      }
+     },
+     {
+      "name": "position",
+      "in": "query",
+      "required": false,
+      "description": "Position, e.g. `QB` (case-insensitive)",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/DynastyId"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DraftResultsResponse"
+        }
+       }
+      }
+     },
+     "304": {
+      "description": "Not modified (If-None-Match matched the data version)"
+     },
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "429": {
+      "$ref": "#/components/responses/RateLimited"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/sync": {
    "get": {
     "operationId": "listSyncRuns",
@@ -3693,11 +3775,18 @@
      "height",
      "weight",
      "hometown",
+     "state",
      "nil_compensation",
      "ratings",
      "abilities",
      "skill_points",
      "skill_groups",
+     "xp",
+     "xp_to_level",
+     "captain",
+     "injured",
+     "season_health",
+     "career_health",
      "period_id"
     ],
     "properties": {
@@ -3765,6 +3854,10 @@
      "hometown": {
       "type": "string"
      },
+     "state": {
+      "type": "string",
+      "description": "Home state, two-letter code (as on recruits). Empty for rosters read before 2026-12-08, until the team's next roster read"
+     },
      "nil_compensation": {
       "type": "integer",
       "description": "In the game's NIL units"
@@ -3792,11 +3885,74 @@
        "$ref": "#/components/schemas/SkillGroup"
       }
      },
+     "xp": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Experience toward the player's next level. A level earns one skill point, and XP starts again from 0. Null when the roster was read before XP and health were decoded (also true of the fields through career_health); the next read fills them."
+     },
+     "xp_to_level": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "XP the player needs for a level, by overall (1,500 at 60 and below up to 2,500 at 95+)"
+     },
+     "captain": {
+      "type": [
+       "boolean",
+       "null"
+      ],
+      "description": "Whether the player is a team captain"
+     },
+     "injured": {
+      "type": [
+       "boolean",
+       "null"
+      ],
+      "description": "Whether the player is injured; injury says with what"
+     },
+     "injury": {
+      "$ref": "#/components/schemas/PlayerInjury"
+     },
+     "season_health": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Season health, percent (the player card's S bar). Once it is empty the player no longer recovers wear and tear"
+     },
+     "career_health": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Career health, percent (the player card's C bar)"
+     },
      "period_id": {
       "type": "integer",
       "description": "The period the roster was read in"
      }
     }
+   },
+   "PlayerInjury": {
+    "type": "object",
+    "description": "An injured player's injury",
+    "properties": {
+     "type": {
+      "type": "string",
+      "description": "The game's injury type, e.g. LegGroinPull, KneeACLPartialTear, RibPectoralTear"
+     },
+     "weeks_out": {
+      "type": "integer",
+      "description": "Weeks the player is out, as the player card shows it (\"OUT 2 WEEKS\")"
+     }
+    },
+    "required": [
+     "type",
+     "weeks_out"
+    ]
    },
    "RosterSkillsResponse": {
     "type": "object",
@@ -4544,6 +4700,99 @@
        "type": "number"
       },
       "description": "By /player-stats' names, e.g. `passYards`, `defenseSacks` (half sacks are decimals)"
+     }
+    }
+   },
+   "DraftResultsResponse": {
+    "type": "object",
+    "required": [
+     "league_id",
+     "data_version",
+     "season",
+     "data"
+    ],
+    "properties": {
+     "league_id": {
+      "type": "integer",
+      "description": "The dynasty's EA league id"
+     },
+     "data_version": {
+      "type": "integer",
+      "description": "Bumped whenever the dynasty's cached data changes; the ETag is built from it"
+     },
+     "season": {
+      "type": "integer",
+      "description": "The season the draft follows"
+     },
+     "data": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/DraftResult"
+      }
+     }
+    }
+   },
+   "DraftResult": {
+    "type": "object",
+    "required": [
+     "round",
+     "player_key",
+     "first_name",
+     "last_name",
+     "position",
+     "class_year",
+     "redshirt",
+     "overall",
+     "team_key",
+     "team_name",
+     "user_team",
+     "captured_at"
+    ],
+    "properties": {
+     "round": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 7,
+      "description": "Draft round"
+     },
+     "player_key": {
+      "type": "integer",
+      "description": "The player's key, as on rosters and careers"
+     },
+     "first_name": {
+      "type": "string"
+     },
+     "last_name": {
+      "type": "string"
+     },
+     "position": {
+      "type": "string"
+     },
+     "class_year": {
+      "type": "string",
+      "description": "FR, SO, JR or SR, at the draft"
+     },
+     "redshirt": {
+      "type": "string",
+      "description": "NE (not redshirted), NI, CU (this season) or PR (before), as on rosters"
+     },
+     "overall": {
+      "type": "integer"
+     },
+     "team_key": {
+      "type": "integer",
+      "description": "The school's team key, as in standings"
+     },
+     "team_name": {
+      "type": "string"
+     },
+     "user_team": {
+      "type": "boolean",
+      "description": "A human-coached school that season"
+     },
+     "captured_at": {
+      "type": "integer",
+      "description": "Unix time the results were read"
      }
     }
    }

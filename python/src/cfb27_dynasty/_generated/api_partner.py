@@ -34,7 +34,7 @@ class PartnerAPI:
     ) -> DynastiesResponse:
         """The dynasties each of your EA accounts is in
 
-        From lists at most 15 minutes old; an older list is fetched from EA, which ends any game session the account has open.
+        From lists at most 15 minutes old; an older list is fetched from EA, which ends any game session the account has open. While an account is syncing a dynasty, its last list is returned at once instead (`fetched_at` says how old) and fetched again when the sync ends.
 
         ``GET /partner/v1/dynasties``
         """
@@ -91,7 +91,7 @@ class PartnerAPI:
     ) -> BilledSync:
         """Turn on syncing of a dynasty one of your accounts is in, billed to you
 
-        Billed partners only. Registers the dynasty with no owners and gives your key access to its data. A dynasty's first start syncs for 7 days before a payment; report one with POST /dynasties/{id}/payments. Restarting a dynasty you stopped needs a payment covering now. Sends sync.started (data.billed). Calling it for a dynasty already on returns 200.
+        Billed partners only. Registers the dynasty with no owners and gives your key access to its data. A dynasty's first start syncs for 7 days before a payment, or, while your pilot is open (GET /me), free until the pilot ends (billing.pilot); report one with POST /dynasties/{id}/payments. Restarting a dynasty you stopped needs a payment covering now. Sends sync.started (data.billed; data.pilot and data.paid_until for a piloted start). Calling it for a dynasty already on returns 200.
 
         ``POST /partner/v1/dynasties/{id}/sync``
         """
@@ -151,7 +151,7 @@ class PartnerAPI:
     ) -> InvitesResponse:
         """Pending dynasty invites for each of your EA accounts
 
-        From lists at most 15 minutes old (fetched from EA when older, which ends any game session the account has open). Joining is: list invites, get an invite's choices, then join with a team_id.
+        From lists at most 15 minutes old (fetched from EA when older, which ends any game session the account has open). While an account is syncing a dynasty, its last list is returned at once instead (`fetched_at` says how old) and fetched again when the sync ends. Joining is: list invites, get an invite's choices, then join with a team_id.
 
         ``GET /partner/v1/invites``
         """
@@ -228,7 +228,7 @@ class PartnerAPI:
     ) -> Usage:
         """Dynasties billed to you in a month, for matching your transfers
 
-        Each dynasty billed to you at any time in the UTC month, with its billed days in the month (a started day counting whole) and their share of your monthly price (a whole month is the price).
+        Each dynasty billed to you at any time in the UTC month, with its billed days in the month (a started day counting whole) and their share of your monthly price (a whole month is the price). Only time the dynasty was covered counts: its first start's grace, a paid period plus its grace (from when you reported the payment), or pilot or prepaid time; days it was paused for a payment (payment_required) aren't billed.
 
         ``GET /partner/v1/usage``
         """
@@ -256,7 +256,7 @@ class AsyncPartnerAPI:
     ) -> DynastiesResponse:
         """The dynasties each of your EA accounts is in
 
-        From lists at most 15 minutes old; an older list is fetched from EA, which ends any game session the account has open.
+        From lists at most 15 minutes old; an older list is fetched from EA, which ends any game session the account has open. While an account is syncing a dynasty, its last list is returned at once instead (`fetched_at` says how old) and fetched again when the sync ends.
 
         ``GET /partner/v1/dynasties``
         """
@@ -313,7 +313,7 @@ class AsyncPartnerAPI:
     ) -> BilledSync:
         """Turn on syncing of a dynasty one of your accounts is in, billed to you
 
-        Billed partners only. Registers the dynasty with no owners and gives your key access to its data. A dynasty's first start syncs for 7 days before a payment; report one with POST /dynasties/{id}/payments. Restarting a dynasty you stopped needs a payment covering now. Sends sync.started (data.billed). Calling it for a dynasty already on returns 200.
+        Billed partners only. Registers the dynasty with no owners and gives your key access to its data. A dynasty's first start syncs for 7 days before a payment, or, while your pilot is open (GET /me), free until the pilot ends (billing.pilot); report one with POST /dynasties/{id}/payments. Restarting a dynasty you stopped needs a payment covering now. Sends sync.started (data.billed; data.pilot and data.paid_until for a piloted start). Calling it for a dynasty already on returns 200.
 
         ``POST /partner/v1/dynasties/{id}/sync``
         """
@@ -373,7 +373,7 @@ class AsyncPartnerAPI:
     ) -> InvitesResponse:
         """Pending dynasty invites for each of your EA accounts
 
-        From lists at most 15 minutes old (fetched from EA when older, which ends any game session the account has open). Joining is: list invites, get an invite's choices, then join with a team_id.
+        From lists at most 15 minutes old (fetched from EA when older, which ends any game session the account has open). While an account is syncing a dynasty, its last list is returned at once instead (`fetched_at` says how old) and fetched again when the sync ends. Joining is: list invites, get an invite's choices, then join with a team_id.
 
         ``GET /partner/v1/invites``
         """
@@ -450,7 +450,7 @@ class AsyncPartnerAPI:
     ) -> Usage:
         """Dynasties billed to you in a month, for matching your transfers
 
-        Each dynasty billed to you at any time in the UTC month, with its billed days in the month (a started day counting whole) and their share of your monthly price (a whole month is the price).
+        Each dynasty billed to you at any time in the UTC month, with its billed days in the month (a started day counting whole) and their share of your monthly price (a whole month is the price). Only time the dynasty was covered counts: its first start's grace, a paid period plus its grace (from when you reported the payment), or pilot or prepaid time; days it was paused for a payment (payment_required) aren't billed.
 
         ``GET /partner/v1/usage``
         """

@@ -68,7 +68,7 @@
      "Dynasties"
     ],
     "summary": "The dynasties each of your EA accounts is in",
-    "description": "From lists at most 15 minutes old; an older list is fetched from EA, which ends any game session the account has open.",
+    "description": "From lists at most 15 minutes old; an older list is fetched from EA, which ends any game session the account has open. While an account is syncing a dynasty, its last list is returned at once instead (`fetched_at` says how old) and fetched again when the sync ends.",
     "responses": {
      "200": {
       "description": "OK",
@@ -294,7 +294,7 @@
      "Billing"
     ],
     "summary": "Turn on syncing of a dynasty one of your accounts is in, billed to you",
-    "description": "Billed partners only. Registers the dynasty with no owners and gives your key access to its data. A dynasty's first start syncs for 7 days before a payment; report one with POST /dynasties/{id}/payments. Restarting a dynasty you stopped needs a payment covering now. Sends sync.started (data.billed). Calling it for a dynasty already on returns 200.",
+    "description": "Billed partners only. Registers the dynasty with no owners and gives your key access to its data. A dynasty's first start syncs for 7 days before a payment, or, while your pilot is open (GET /me), free until the pilot ends (billing.pilot); report one with POST /dynasties/{id}/payments. Restarting a dynasty you stopped needs a payment covering now. Sends sync.started (data.billed; data.pilot and data.paid_until for a piloted start). Calling it for a dynasty already on returns 200.",
     "parameters": [
      {
       "name": "id",
@@ -371,7 +371,7 @@
       }
      },
      "409": {
-      "description": "not_configured (not a billed partner), registered (owners registered it: send an access request) or at_limit",
+      "description": "not_configured (not a billed partner, or your pilot is over or full and payments aren't set up yet), registered (owners registered it: send an access request) or at_limit",
       "content": {
        "application/json": {
         "schema": {
@@ -569,7 +569,7 @@
       }
      },
      "409": {
-      "description": "team_taken (EA shows the school taken), needs_reauth or unsupported; or ea_refused: EA refused with a reason of its own, in the message (e.g. \"EA refused the request: The league is full.\"). Trying again gets the same answer until that changes in the game",
+      "description": "team_taken (EA shows the school taken), needs_reauth or unsupported; game_login_refused: EA's game servers won't log the account in (e.g. a PlayStation or Xbox account; sync accounts must be PC accounts that own the game); or ea_refused: EA refused with a reason of its own, in the message (e.g. \"EA refused the request: The league is full.\"). Trying again gets the same answer until that changes in the game",
       "content": {
        "application/json": {
         "schema": {
@@ -588,28 +588,8 @@
        }
       }
      },
-     "502": {
-      "description": "ea_failed: EA's servers failed or dropped the connection; try again in a minute",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     },
      "503": {
-      "description": "paused; or account_busy: the account was syncing a dynasty for 45 s (Retry-After: 120)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     },
-     "504": {
-      "description": "ea_timeout: EA didn't answer within 90 s (Retry-After: 120)",
+      "description": "paused; account_busy: the account was syncing a dynasty for 45 s (Retry-After: 120); ea_timeout: EA didn't answer within 90 s (Retry-After: 120); or ea_failed: EA's servers failed or dropped the connection, try again in a minute",
       "content": {
        "application/json": {
         "schema": {
@@ -631,7 +611,7 @@
      "Invites"
     ],
     "summary": "Pending dynasty invites for each of your EA accounts",
-    "description": "From lists at most 15 minutes old (fetched from EA when older, which ends any game session the account has open). Joining is: list invites, get an invite's choices, then join with a team_id.",
+    "description": "From lists at most 15 minutes old (fetched from EA when older, which ends any game session the account has open). While an account is syncing a dynasty, its last list is returned at once instead (`fetched_at` says how old) and fetched again when the sync ends. Joining is: list invites, get an invite's choices, then join with a team_id.",
     "parameters": [
      {
       "name": "refresh",
@@ -709,17 +689,7 @@
       }
      },
      "409": {
-      "description": "needs_reauth; or ea_refused: EA refused with a reason of its own, in the message (e.g. \"EA refused the request: The league is full.\"). Trying again gets the same answer until that changes in the game",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     },
-     "502": {
-      "description": "ea_failed: EA's servers failed or dropped the connection; try again in a minute",
+      "description": "needs_reauth; game_login_refused: EA's game servers won't log the account in (e.g. a PlayStation or Xbox account; sync accounts must be PC accounts that own the game); or ea_refused: EA refused with a reason of its own, in the message (e.g. \"EA refused the request: The league is full.\"). Trying again gets the same answer until that changes in the game",
       "content": {
        "application/json": {
         "schema": {
@@ -729,17 +699,7 @@
       }
      },
      "503": {
-      "description": "paused; or account_busy: the account was syncing a dynasty for 45 s (Retry-After: 120)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     },
-     "504": {
-      "description": "ea_timeout: EA didn't answer within 90 s (Retry-After: 120)",
+      "description": "paused; account_busy: the account was syncing a dynasty for 45 s (Retry-After: 120); ea_timeout: EA didn't answer within 90 s (Retry-After: 120); or ea_failed: EA's servers failed or dropped the connection, try again in a minute",
       "content": {
        "application/json": {
         "schema": {
@@ -828,7 +788,7 @@
       }
      },
      "409": {
-      "description": "team_taken, needs_reauth or unsupported; or ea_refused: EA refused with a reason of its own, in the message (e.g. \"EA refused the request: The league is full.\"). Trying again gets the same answer until that changes in the game",
+      "description": "team_taken, needs_reauth or unsupported; game_login_refused: EA's game servers won't log the account in (e.g. a PlayStation or Xbox account; sync accounts must be PC accounts that own the game); or ea_refused: EA refused with a reason of its own, in the message (e.g. \"EA refused the request: The league is full.\"). Trying again gets the same answer until that changes in the game",
       "content": {
        "application/json": {
         "schema": {
@@ -847,28 +807,8 @@
        }
       }
      },
-     "502": {
-      "description": "ea_failed: EA's servers failed or dropped the connection; try again in a minute",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     },
      "503": {
-      "description": "paused; or account_busy: the account was syncing a dynasty for 45 s (Retry-After: 120)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     },
-     "504": {
-      "description": "ea_timeout: EA didn't answer within 90 s (Retry-After: 120)",
+      "description": "paused; account_busy: the account was syncing a dynasty for 45 s (Retry-After: 120); ea_timeout: EA didn't answer within 90 s (Retry-After: 120); or ea_failed: EA's servers failed or dropped the connection, try again in a minute",
       "content": {
        "application/json": {
         "schema": {
@@ -1036,7 +976,7 @@
      "Billing"
     ],
     "summary": "Dynasties billed to you in a month, for matching your transfers",
-    "description": "Each dynasty billed to you at any time in the UTC month, with its billed days in the month (a started day counting whole) and their share of your monthly price (a whole month is the price).",
+    "description": "Each dynasty billed to you at any time in the UTC month, with its billed days in the month (a started day counting whole) and their share of your monthly price (a whole month is the price). Only time the dynasty was covered counts: its first start's grace, a paid period plus its grace (from when you reported the payment), or pilot or prepaid time; days it was paused for a payment (payment_required) aren't billed.",
     "parameters": [
      {
       "name": "month",
@@ -1319,7 +1259,8 @@
      },
      "fetched_at": {
       "type": "string",
-      "format": "date-time"
+      "format": "date-time",
+      "description": "When this account's list was fetched from EA; older than 15 minutes while the account is syncing"
      },
      "error": {
       "type": "string"
@@ -1498,7 +1439,8 @@
      },
      "fetched_at": {
       "type": "string",
-      "format": "date-time"
+      "format": "date-time",
+      "description": "When this account's list was fetched from EA; older than 15 minutes while the account is syncing"
      },
      "error": {
       "type": "string"
@@ -1618,7 +1560,8 @@
      "terms_version",
      "terms_current",
      "billed",
-     "price_cents"
+     "price_cents",
+     "payments"
     ],
     "properties": {
      "name": {
@@ -1655,6 +1598,13 @@
      "price_cents": {
       "type": "integer",
       "description": "Your price per dynasty per month, prorated by day (billed partners)"
+     },
+     "payments": {
+      "type": "boolean",
+      "description": "Payments are set up (your Stripe Connect account), so you can report them. A pilot can run before this"
+     },
+     "pilot": {
+      "$ref": "#/components/schemas/Pilot"
      }
     }
    },
@@ -1711,6 +1661,10 @@
       "type": "string",
       "format": "date-time",
       "description": "When syncing pauses without another payment"
+     },
+     "pilot": {
+      "type": "boolean",
+      "description": "Started in your pilot: free until paid_until (the pilot's end)"
      }
     }
    },
@@ -1868,6 +1822,10 @@
      },
      "amount_cents": {
       "type": "integer"
+     },
+     "pilot": {
+      "type": "boolean",
+      "description": "These days were in your pilot window: free (amount_cents 0). A dynasty whose pilot ended this month has a pilot row and a billed row"
      }
     }
    },
@@ -1906,6 +1864,44 @@
      },
      "sync_interval_minutes": {
       "type": "integer"
+     }
+    }
+   },
+   "Pilot": {
+    "type": "object",
+    "required": [
+     "cap",
+     "used",
+     "days",
+     "open"
+    ],
+    "description": "Your pilot: up to cap dynasties sync free, without payments set up, until ends_at (days from your first piloted dynasty). After it, each dynasty's usual 7 days' grace follows, then syncing pauses unless a payment covers it. Left out when you have no pilot",
+    "properties": {
+     "cap": {
+      "type": "integer",
+      "description": "Dynasties you may pilot"
+     },
+     "used": {
+      "type": "integer",
+      "description": "Dynasties piloted so far, stopped ones too"
+     },
+     "days": {
+      "type": "integer",
+      "description": "The window's length"
+     },
+     "started_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Your first piloted start; left out before it"
+     },
+     "ends_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the window ends; left out before it starts"
+     },
+     "open": {
+      "type": "boolean",
+      "description": "A new dynasty would be piloted now (window not over, cap not reached)"
      }
     }
    }

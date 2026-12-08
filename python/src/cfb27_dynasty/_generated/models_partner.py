@@ -44,6 +44,7 @@ __all__ = [
     "JoinResult",
     "Me",
     "Payment",
+    "Pilot",
     "ReportPaymentBody",
     "StartSyncBody",
     "SyncInterval",
@@ -112,6 +113,8 @@ class Billing(Model):
     """End of the latest period paid for"""
     grace_until: datetime | None = None
     """When syncing pauses without another payment"""
+    pilot: bool | None = None
+    """Started in your pilot: free until paid_until (the pilot's end)"""
 
 
 class ClaimLink(Model):
@@ -158,6 +161,7 @@ class DynastyAccount(Model):
     account: str
     status: DynastyAccountStatus
     fetched_at: datetime | None = None
+    """When this account's list was fetched from EA; older than 15 minutes while the account is syncing"""
     error: str | None = None
     dynasties: list[Dynasty]
 
@@ -203,6 +207,7 @@ class InviteAccount(Model):
     account: str
     status: InviteAccountStatus
     fetched_at: datetime | None = None
+    """When this account's list was fetched from EA; older than 15 minutes while the account is syncing"""
     error: str | None = None
     invites: list[Invite]
 
@@ -246,6 +251,9 @@ class Me(Model):
     """You turn syncing on yourself and pay per dynasty"""
     price_cents: int
     """Your price per dynasty per month, prorated by day (billed partners)"""
+    payments: bool
+    """Payments are set up (your Stripe Connect account), so you can report them. A pilot can run before this"""
+    pilot: Pilot | None = None
 
 
 class Payment(Model):
@@ -255,6 +263,22 @@ class Payment(Model):
     period_end: datetime
     amount_cents: int
     billing: Billing
+
+
+class Pilot(Model):
+    """Your pilot: up to cap dynasties sync free, without payments set up, until ends_at (days from your first piloted dynasty). After it, each dynasty's usual 7 days' grace follows, then syncing pauses unless a payment covers it. Left out when you have no pilot"""
+    cap: int
+    """Dynasties you may pilot"""
+    used: int
+    """Dynasties piloted so far, stopped ones too"""
+    days: int
+    """The window's length"""
+    started_at: datetime | None = None
+    """Your first piloted start; left out before it"""
+    ends_at: datetime | None = None
+    """When the window ends; left out before it starts"""
+    open: bool
+    """A new dynasty would be piloted now (window not over, cap not reached)"""
 
 
 class ReportPaymentBody(Model):
@@ -301,6 +325,8 @@ class UsageDynasty(Model):
     billed_to: datetime
     days: int
     amount_cents: int
+    pilot: bool | None = None
+    """These days were in your pilot window: free (amount_cents 0). A dynasty whose pilot ended this month has a pilot row and a billed row"""
 
 
 AccessRequest.model_rebuild()
@@ -324,6 +350,7 @@ JoinInviteBody.model_rebuild()
 JoinResult.model_rebuild()
 Me.model_rebuild()
 Payment.model_rebuild()
+Pilot.model_rebuild()
 ReportPaymentBody.model_rebuild()
 StartSyncBody.model_rebuild()
 SyncInterval.model_rebuild()

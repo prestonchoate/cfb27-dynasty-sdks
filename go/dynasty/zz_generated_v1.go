@@ -325,6 +325,40 @@ type DraftPicks struct {
 	Round4_7 int `json:"round4_7"`
 }
 
+// DraftResult is a Dynasty API schema.
+type DraftResult struct {
+	// Draft round
+	Round int `json:"round"`
+	// The player's key, as on rosters and careers
+	PlayerKey int    `json:"player_key"`
+	FirstName string `json:"first_name"`
+	LastName  string `json:"last_name"`
+	Position  string `json:"position"`
+	// FR, SO, JR or SR, at the draft
+	ClassYear string `json:"class_year"`
+	// NE (not redshirted), NI, CU (this season) or PR (before), as on rosters
+	Redshirt string `json:"redshirt"`
+	Overall  int    `json:"overall"`
+	// The school's team key, as in standings
+	TeamKey  int    `json:"team_key"`
+	TeamName string `json:"team_name"`
+	// A human-coached school that season
+	UserTeam bool `json:"user_team"`
+	// Unix time the results were read
+	CapturedAt int `json:"captured_at"`
+}
+
+// DraftResultsResponse is a Dynasty API schema.
+type DraftResultsResponse struct {
+	// The dynasty's EA league id
+	LeagueID int `json:"league_id"`
+	// Bumped whenever the dynasty's cached data changes; the ETag is built from it
+	DataVersion int `json:"data_version"`
+	// The season the draft follows
+	Season int           `json:"season"`
+	Data   []DraftResult `json:"data"`
+}
+
 // ErrorResponse is a Dynasty API schema.
 type ErrorResponse struct {
 	Error ErrorDetail `json:"error"`
@@ -594,6 +628,14 @@ type PlayerCareerSeason struct {
 	Stats map[string]float64 `json:"stats"`
 }
 
+// PlayerInjury: An injured player's injury
+type PlayerInjury struct {
+	// The game's injury type, e.g. LegGroinPull, KneeACLPartialTear, RibPectoralTear
+	Type string `json:"type"`
+	// Weeks the player is out, as the player card shows it ("OUT 2 WEEKS")
+	WeeksOut int `json:"weeks_out"`
+}
+
 // PlayerSkills is a Dynasty API schema.
 type PlayerSkills struct {
 	PlayerKey int    `json:"player_key"`
@@ -833,6 +875,8 @@ type RosterPlayer struct {
 	// Pounds
 	Weight   int    `json:"weight"`
 	Hometown string `json:"hometown"`
+	// Home state, two-letter code (as on recruits). Empty for rosters read before 2026-12-08, until the team's next roster read
+	State string `json:"state"`
 	// In the game's NIL units
 	NILCompensation int `json:"nil_compensation"`
 	// Current ratings by name: `speed`, `throwPower`, `zoneCoverage`, ...
@@ -841,6 +885,19 @@ type RosterPlayer struct {
 	// Unspent skill points
 	SkillPoints int          `json:"skill_points"`
 	SkillGroups []SkillGroup `json:"skill_groups"`
+	// Experience toward the player's next level. A level earns one skill point, and XP starts again from 0. Null when the roster was read before XP and health were decoded (also true of the fields through career_health); the next read fills them.
+	Xp *int `json:"xp"`
+	// XP the player needs for a level, by overall (1,500 at 60 and below up to 2,500 at 95+)
+	XpToLevel *int `json:"xp_to_level"`
+	// Whether the player is a team captain
+	Captain *bool `json:"captain"`
+	// Whether the player is injured; injury says with what
+	Injured *bool         `json:"injured"`
+	Injury  *PlayerInjury `json:"injury,omitempty"`
+	// Season health, percent (the player card's S bar). Once it is empty the player no longer recovers wear and tear
+	SeasonHealth *int `json:"season_health"`
+	// Career health, percent (the player card's C bar)
+	CareerHealth *int `json:"career_health"`
 	// The period the roster was read in
 	PeriodID int `json:"period_id"`
 }
@@ -1196,6 +1253,18 @@ type ListCareersParams struct {
 	Position *string
 	// `user` (default): user teams. `all`: every FBS team, on paid plans (403 `plan_required` otherwise)
 	Scope *ListCareersScope
+}
+
+// ListDraftResultsParams holds the query parameters of Client.ListDraftResults. Nil fields are left out.
+type ListDraftResultsParams struct {
+	// Season the draft follows. Default: newest with draft results
+	Season *int
+	// School's team key
+	Team *int
+	// Round
+	Round *int
+	// Position, e.g. `QB` (case-insensitive)
+	Position *string
 }
 
 // ListSchoolGradesParams holds the query parameters of Client.ListSchoolGrades. Nil fields are left out.
@@ -1616,6 +1685,32 @@ func (c *Client) ListCareers(ctx context.Context, params *ListCareersParams) (*C
 	}
 	out := new(CareersResponse)
 	if err := c.t.do(ctx, c.dynastyID, "GET", "/careers", q, nil, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ListDraftResults: NFL draft results: every player each school lost to the draft, by round (best overall first within a round). The game has no pick-by-pick draft, so there is no NFL team or pick number; the round is the result. It shows them only in portal week 1 of the offseason (`OFF Stg 3`), when they are read.
+//
+// GET /v1/draft-results
+func (c *Client) ListDraftResults(ctx context.Context, params *ListDraftResultsParams) (*DraftResultsResponse, error) {
+	q := url.Values{}
+	if params != nil {
+		if params.Season != nil {
+			q.Set("season", strconv.Itoa(*params.Season))
+		}
+		if params.Team != nil {
+			q.Set("team", strconv.Itoa(*params.Team))
+		}
+		if params.Round != nil {
+			q.Set("round", strconv.Itoa(*params.Round))
+		}
+		if params.Position != nil {
+			q.Set("position", *params.Position)
+		}
+	}
+	out := new(DraftResultsResponse)
+	if err := c.t.do(ctx, c.dynastyID, "GET", "/draft-results", q, nil, out); err != nil {
 		return nil, err
 	}
 	return out, nil
