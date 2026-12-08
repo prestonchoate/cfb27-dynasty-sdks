@@ -177,6 +177,38 @@ export interface DraftPicks {
   round4_7: number;
 }
 
+export interface DraftResult {
+  /** Draft round */
+  round: number;
+  /** The player's key, as on rosters and careers */
+  player_key: number;
+  first_name: string;
+  last_name: string;
+  position: string;
+  /** FR, SO, JR or SR, at the draft */
+  class_year: string;
+  /** NE (not redshirted), NI, CU (this season) or PR (before), as on rosters */
+  redshirt: string;
+  overall: number;
+  /** The school's team key, as in standings */
+  team_key: number;
+  team_name: string;
+  /** A human-coached school that season */
+  user_team: boolean;
+  /** Unix time the results were read */
+  captured_at: number;
+}
+
+export interface DraftResultsResponse {
+  /** The dynasty's EA league id */
+  league_id: number;
+  /** Bumped whenever the dynasty's cached data changes; the ETag is built from it */
+  data_version: number;
+  /** The season the draft follows */
+  season: number;
+  data: DraftResult[];
+}
+
 export interface ErrorResponse {
   error: ErrorDetail;
 }
@@ -430,6 +462,14 @@ export interface PlayerCareerSeason {
   stats: Record<string, number>;
 }
 
+/** An injured player's injury */
+export interface PlayerInjury {
+  /** The game's injury type, e.g. LegGroinPull, KneeACLPartialTear, RibPectoralTear */
+  type: string;
+  /** Weeks the player is out, as the player card shows it ("OUT 2 WEEKS") */
+  weeks_out: number;
+}
+
 export interface PlayerSkills {
   player_key: number;
   team_key: number;
@@ -652,6 +692,8 @@ export interface RosterPlayer {
   /** Pounds */
   weight: number;
   hometown: string;
+  /** Home state, two-letter code (as on recruits). Empty for rosters read before 2026-12-08, until the team's next roster read */
+  state: string;
   /** In the game's NIL units */
   nil_compensation: number;
   /** Current ratings by name: `speed`, `throwPower`, `zoneCoverage`, ... */
@@ -660,6 +702,19 @@ export interface RosterPlayer {
   /** Unspent skill points */
   skill_points: number;
   skill_groups: SkillGroup[];
+  /** Experience toward the player's next level. A level earns one skill point, and XP starts again from 0. Null when the roster was read before XP and health were decoded (also true of the fields through career_health); the next read fills them. */
+  xp: number | null;
+  /** XP the player needs for a level, by overall (1,500 at 60 and below up to 2,500 at 95+) */
+  xp_to_level: number | null;
+  /** Whether the player is a team captain */
+  captain: boolean | null;
+  /** Whether the player is injured; injury says with what */
+  injured: boolean | null;
+  injury?: PlayerInjury;
+  /** Season health, percent (the player card's S bar). Once it is empty the player no longer recovers wear and tear */
+  season_health: number | null;
+  /** Career health, percent (the player card's C bar) */
+  career_health: number | null;
   /** The period the roster was read in */
   period_id: number;
 }
@@ -1003,6 +1058,18 @@ export interface ListCareersQuery {
   scope?: ListCareersScope;
 }
 
+/** Query parameters for {@link DynastyAPI.listDraftResults}. */
+export interface ListDraftResultsQuery {
+  /** Season the draft follows. Default: newest with draft results */
+  season?: number;
+  /** School's team key */
+  team?: number;
+  /** Round */
+  round?: number;
+  /** Position, e.g. `QB` (case-insensitive) */
+  position?: string;
+}
+
 /** Query parameters for {@link DynastyAPI.listSchoolGrades}. */
 export interface ListSchoolGradesQuery {
   /** Period id, or `current`. Default: the newest period with data for this endpoint. */
@@ -1224,6 +1291,15 @@ export abstract class DynastyAPI extends Transport {
    */
   listCareers(query?: ListCareersQuery, options?: RequestOptions): Promise<CareersResponse> {
     return this.request<CareersResponse>("GET", "/careers", { query, ...options });
+  }
+
+  /**
+   * NFL draft results: every player each school lost to the draft, by round (best overall first within a round). The game has no pick-by-pick draft, so there is no NFL team or pick number; the round is the result. It shows them only in portal week 1 of the offseason (`OFF Stg 3`), when they are read.
+   *
+   * `GET /v1/draft-results`
+   */
+  listDraftResults(query?: ListDraftResultsQuery, options?: RequestOptions): Promise<DraftResultsResponse> {
+    return this.request<DraftResultsResponse>("GET", "/draft-results", { query, ...options });
   }
 
   /**
